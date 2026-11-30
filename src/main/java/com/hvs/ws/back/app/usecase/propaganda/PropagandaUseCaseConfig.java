@@ -1,5 +1,6 @@
 package com.hvs.ws.back.app.usecase.propaganda;
 
+import com.hvs.ws.back.domain.entity.bloco.BlocoDomainGateway;
 import com.hvs.ws.back.domain.entity.propaganda.PropagandaDomainGateway;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +12,12 @@ public class PropagandaUseCaseConfig {
     public CreatePropagandaUseCase createPropagandaUseCaseBean(PropagandaDomainGateway gateway) {
 
         return new CreatePropagandaUseCaseImpl(gateway);
+    }
+    @Bean
+    public CreatePropagandaLoteUseCase createPropagandaLoteUseCaseBean(PropagandaDomainGateway gateway,
+                                                                      BlocoDomainGateway blocoGateway) {
+
+        return new CreatePropagandaLoteUseCaseImpl(gateway, blocoGateway);
     }
     @Bean
     public ReadAllPropagandaUseCase readAllPropagandaUseCaseBean(PropagandaDomainGateway gateway) {

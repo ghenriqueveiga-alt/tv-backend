@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- O perfil dev usa hibernate ddl-auto=update; este changeset documenta
+         a coluna para o perfil prod (ddl-auto=none + liquibase). Ela é opcional
+         porque mensagens antigas não sabem quem as enviou. -->
+    <changeSet id="016-add-chat-mensagem-usuario-uuid" author="hvs">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="chat_mensagem" columnName="usuario_uuid"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="chat_mensagem">
+            <column name="usuario_uuid" type="VARCHAR(255)"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

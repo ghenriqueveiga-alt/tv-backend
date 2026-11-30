@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- O perfil dev usa hibernate ddl-auto=update; este changeset documenta
+         a tabela para quem usar o perfil prod (ddl-auto=none + liquibase). -->
+    <changeSet id="011-create-chat-mensagem" author="hvs">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="chat_mensagem"/></not>
+        </preConditions>
+        <createTable tableName="chat_mensagem">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="apelido" type="VARCHAR(24)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="texto" type="VARCHAR(300)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="criado_em" type="datetime">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

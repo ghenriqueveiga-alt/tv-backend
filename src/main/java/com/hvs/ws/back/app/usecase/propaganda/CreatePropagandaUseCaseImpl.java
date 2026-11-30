@@ -40,6 +40,7 @@ public class CreatePropagandaUseCaseImpl extends CreatePropagandaUseCase {
                                                  aIn.aNome(),
                                                  aIn.aDuracaoSeg(),
                                                  aIn.aArquivoId(),
+                                                 aIn.aUrlVideo(),
                                                  ordem,
                                                  aIn.aPagina());
         propaganda.validate(notification);

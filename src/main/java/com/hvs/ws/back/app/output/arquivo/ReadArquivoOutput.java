@@ -8,7 +8,8 @@ public record ReadArquivoOutput(Long aId,
                                 String aNome,
                                 String aTipo,
                                 Long aTamanho,
-                                String aCaminho) {
+                                String aCaminho,
+                                Long aDuracaoSeg) {
 
     public static ReadArquivoOutput from(final Arquivo aArquivo) {
 
@@ -19,7 +20,8 @@ public record ReadArquivoOutput(Long aId,
                 aArquivo.getNome(),
                 aArquivo.getTipo(),
                 aArquivo.getTamanho(),
-                aArquivo.getCaminho());
+                aArquivo.getCaminho(),
+                null);
     }
 
     public static ReadArquivoOutput fromSimple(final Arquivo aArquivo) {
@@ -31,6 +33,21 @@ public record ReadArquivoOutput(Long aId,
                 null,
                 null,
                 null,
+                null,
                 null);
+    }
+
+    /** Duração lida no upload (ffprobe); não é coluna — só o upload devolve. */
+    public ReadArquivoOutput comDuracao(final Long aDuracaoSeg) {
+
+        return new ReadArquivoOutput(
+                this.aId,
+                this.aUuid,
+                this.aStatusCode,
+                this.aNome,
+                this.aTipo,
+                this.aTamanho,
+                this.aCaminho,
+                aDuracaoSeg);
     }
 }

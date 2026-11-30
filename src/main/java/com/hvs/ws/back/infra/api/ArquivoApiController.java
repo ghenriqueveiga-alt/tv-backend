@@ -1,5 +1,7 @@
 package com.hvs.ws.back.infra.api;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hvs.ws.back.app.command.arquivo.*;
 import com.hvs.ws.back.app.usecase.arquivo.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,11 +11,19 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/v1/arquivo")
@@ -33,6 +43,9 @@ public class ArquivoApiController {
 
     /** Raiz das mídias (`webstore.media.root`); uploads caem em `propagandas/`. */
     private final String mediaRoot;
+
+    /** Cache por caminho: o arquivo tem fluxo de áudio? (ffprobe; evita refazer a cada stall). */
+    private final ConcurrentHashMap<String, Boolean> temAudioCache = new ConcurrentHashMap<>();
 
     public ArquivoApiController(final CreateArquivoUseCase createArquivoUseCase,
                                 final ReadArquivoUseCase readArquivoUseCase,
@@ -96,7 +109,42 @@ public class ArquivoApiController {
                 .fold(error -> new ResponseEntity<>(error, HttpStatus.CONFLICT),
                         success -> this.readArquivoUseCase.execute(ReadArquivoCommand.from(success.aId()))
                                 .fold(readError -> new ResponseEntity<>(success, HttpStatus.OK),
-                                        readOk -> new ResponseEntity<>(readOk, HttpStatus.OK)));
+                                        readOk -> new ResponseEntity<>(
+                                                readOk.comDuracao(lerDuracaoFFprobe(destino)),
+                                                HttpStatus.OK)));
+    }
+
+    /**
+     * Duração do vídeo em segundos lida com o ffprobe logo após o upload (o
+     * navegador não lê metadados de mkv/avi/etc.). Null quando o ffprobe não
+     * está disponível ou não conseguiu ler — o front então mantém a leitura
+     * local ou pede a duração manualmente.
+     */
+    private static Long lerDuracaoFFprobe(final Path aArquivo) {
+
+        try {
+            final Process processo = new ProcessBuilder(
+                    "ffprobe", "-v", "error",
+                    "-show_entries", "format=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1",
+                    aArquivo.toString()).start();
+
+            if (!processo.waitFor(10, TimeUnit.SECONDS)) {
+                processo.destroyForcibly();
+                return null;
+            }
+
+            final String saida = new String(processo.getInputStream().readAllBytes(),
+                    StandardCharsets.UTF_8).trim();
+            if (processo.exitValue() != 0 || saida.isEmpty()) {
+                return null;
+            }
+
+            final double segundos = Double.parseDouble(saida.split("\\R")[0].trim());
+            return segundos > 0 ? Math.round(segundos) : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** "meu_video.MP4" → ".mp4" (o catálogo guarda a extensão com o ponto). */
@@ -193,7 +241,17 @@ public class ArquivoApiController {
      */
     @RequestMapping(value = "/{id}/stream", method = RequestMethod.HEAD)
     public ResponseEntity<Void> headArquivo(@PathVariable("id") Long aId,
+                                            @RequestParam(value = "altura", required = false) Integer aAltura,
                                             @RequestHeader(value = "Range", required = false) String aRange) {
+
+        // Variante "baixa" (altura=N): mp4 fragmentado gerado sob demanda —
+        // sem tamanho conhecido, entao HEAD responde so os headers.
+        if (aAltura != null) {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("video/mp4"))
+                    .header(HttpHeaders.ACCEPT_RANGES, "none")
+                    .build();
+        }
 
         return this.readArquivoUseCase.execute(ReadArquivoCommand.from(aId))
                 .fold(error -> ResponseEntity.notFound().<Void>build(),
@@ -237,6 +295,9 @@ public class ArquivoApiController {
 
     @GetMapping(value = "/{id}/stream")
     public ResponseEntity<StreamingResponseBody> streamArquivo(@PathVariable("id") Long aId,
+                                                               @RequestParam(value = "altura", required = false) Integer aAltura,
+                                                               @RequestParam(value = "inicio", required = false) Double aInicio,
+                                                               @RequestParam(value = "bitrate", required = false) Integer aBitrate,
                                                                @RequestHeader(value = "Range", required = false) String aRange) {
 
         return this.readArquivoUseCase.execute(ReadArquivoCommand.from(aId))
@@ -247,6 +308,14 @@ public class ArquivoApiController {
 
                             if (!file.exists()) {
                                 return ResponseEntity.notFound().<StreamingResponseBody>build();
+                            }
+
+                            // Variante "baixa": transcodifica 360p no momento (ffmpeg
+                            // -> mp4 fragmentado no pipe). Usada pelo player quando a
+                            // rede/decode nao aguenta o bitrate original. O timestamp
+                            // e' preservado (setpts) para bater com a grade e as legendas.
+                            if (aAltura != null) {
+                                return streamTranscodificado(file, aAltura, aInicio, aBitrate);
                             }
 
                             final String contentType = resolveContentType(output.aTipo());
@@ -313,6 +382,242 @@ public class ArquivoApiController {
 
                             return new ResponseEntity<>(stream, headers, HttpStatus.PARTIAL_CONTENT);
                         });
+    }
+
+    /**
+     * Legenda em português convertida para WebVTT, para o {@code <track>} do
+     * player. O navegador não expõe faixas embutidas de MKV (a maioria do
+     * catálogo), então extraímos a faixa por ffmpeg e servimos pronta; fica
+     * em cache em {@code /tmp/arquivo-legendas/}.404 = não há legenda no
+     * idioma pedido — o player simplesmente segue sem legenda.
+     */
+    @GetMapping(value = "/{id}/legenda/{lang}")
+    public ResponseEntity<byte[]> legendaArquivo(@PathVariable("id") final Long aId,
+                                                 @PathVariable("lang") final String aLang) {
+
+        return this.readArquivoUseCase.execute(ReadArquivoCommand.from(aId))
+                .fold(error -> ResponseEntity.notFound().build(),
+                        output -> {
+                            final File file = new File(output.aCaminho());
+                            if (!file.isFile() || file.length() == 0) {
+                                return ResponseEntity.notFound().build();
+                            }
+
+                            final String idioma = aLang == null ? "pt" : aLang.trim().toLowerCase(Locale.ROOT);
+                            if (!Set.of("pt", "por", "pt-br", "pb").contains(idioma)) {
+                                return ResponseEntity.notFound().build();
+                            }
+
+                            final Path cache = Paths.get("/tmp/arquivo-legendas", aId + ".pt.vtt");
+                            try {
+                                if (!Files.isRegularFile(cache) || Files.size(cache) == 0) {
+                                    final int streamIdx = escolherFaixaPortugues(file);
+                                    if (streamIdx < 0) {
+                                        return ResponseEntity.notFound().build();
+                                    }
+
+                                    Files.createDirectories(cache.getParent());
+                                    final Path parcial = Paths.get(cache + ".parcial");
+                                    Files.deleteIfExists(parcial);
+                                    final boolean ok = executar(List.of(
+                                            "ffmpeg", "-y", "-v", "error",
+                                            "-i", file.getAbsolutePath(),
+                                            "-map", "0:" + streamIdx,
+                                            "-c:s", "webvtt", "-f", "webvtt",
+                                            parcial.toString()));
+                                    if (!ok || !Files.isRegularFile(parcial) || Files.size(parcial) == 0) {
+                                        Files.deleteIfExists(parcial);
+                                        return ResponseEntity.notFound().build();
+                                    }
+                                    try {
+                                        Files.move(parcial, cache,
+                                                StandardCopyOption.ATOMIC_MOVE,
+                                                StandardCopyOption.REPLACE_EXISTING);
+                                    } catch (final AtomicMoveNotSupportedException e) {
+                                        Files.move(parcial, cache, StandardCopyOption.REPLACE_EXISTING);
+                                    }
+                                }
+
+                                final byte[] vtt = Files.readAllBytes(cache);
+                                return ResponseEntity.ok()
+                                        .contentType(new MediaType("text", "vtt", StandardCharsets.UTF_8))
+                                        .contentLength(vtt.length)
+                                        .body(vtt);
+                            } catch (final Exception e) {
+                                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                        .build();
+                            }
+                        });
+    }
+
+    /**
+     * Escolhe a faixa de legenda: prefere tag de português (por/pt/pt-br/pb);
+     * se não houver nenhuma e o arquivo tiver UMA única faixa sem idioma,
+     * usa essa (releases antigos sem tag). Devolve o índice da faixa ou -1.
+     */
+    private int escolherFaixaPortugues(final File aFile) {
+        try {
+            final Process processo = new ProcessBuilder(
+                    "ffprobe", "-v", "error",
+                    "-select_streams", "s",
+                    "-show_entries", "stream=index:stream_tags=language",
+                    "-of", "json",
+                    aFile.getAbsolutePath())
+                    .redirectErrorStream(true)
+                    .start();
+            final String json = new String(processo.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (!processo.waitFor(30, TimeUnit.SECONDS)) {
+                processo.destroyForcibly();
+                return -1;
+            }
+            if (processo.exitValue() != 0) {
+                return -1;
+            }
+
+            final JsonNode faixas = new ObjectMapper().readTree(json).path("streams");
+            if (!faixas.isArray() || faixas.isEmpty()) {
+                return -1;
+            }
+
+            int semIdioma = -1;
+            for (final JsonNode faixa : faixas) {
+                final int idx = faixa.path("index").asInt(-1);
+                if (idx < 0) {
+                    continue;
+                }
+                final String lang = faixa.path("tags").path("language").asText("").trim().toLowerCase(Locale.ROOT);
+                if (Set.of("por", "pt", "pt-br", "pb", "pt-pt").contains(lang)) {
+                    return idx;
+                }
+                if (lang.isEmpty() && semIdioma < 0) {
+                    semIdioma = idx;
+                }
+            }
+            return faixas.size() == 1 && semIdioma >= 0 ? semIdioma : -1;
+        } catch (final Exception e) {
+            return -1;
+        }
+    }
+
+    /** Roda um comando (ffmpeg) esvaziando a saída antes de aguardar (sem deadlock). */
+    private boolean executar(final List<String> aComando) {
+        try {
+            final Process processo = new ProcessBuilder(aComando)
+                    .redirectErrorStream(true)
+                    .start();
+            processo.getInputStream().readAllBytes();
+            if (!processo.waitFor(90, TimeUnit.SECONDS)) {
+                processo.destroyForcibly();
+                return false;
+            }
+            return processo.exitValue() == 0;
+        } catch (final Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Stream de "qualidade baixa": ffmpeg transcodifica para H.264 360p
+     * (mp4 fragmentado) direto no pipe — sem gravar em disco (F: esta cheio).
+     * `inicio` entra como -ss (seek rapido) e o setpts devolve o offset na
+     * linha do tempo original, para o player continuar sincronizado com a
+     * grade e as legendas. Range nao se aplica: o navegador baixa em ordem.
+     */
+    private ResponseEntity<StreamingResponseBody> streamTranscodificado(final File aFile,
+                                                                       final int aAltura,
+                                                                       final Double aInicio,
+                                                                       final Integer aBitrate) {
+
+        final int altura = Math.max(144, Math.min(aAltura, 720));
+        // Bitrate alvo (kbps). Default 800; o cliente pode pedir menos (ex.: Tor,
+        // ~200kbps disponiveis) para o stream caber na banda real.
+        final int bitrate = (aBitrate == null || aBitrate <= 0)
+                ? 800 : Math.max(120, Math.min(aBitrate, 4000));
+        final int audioBitrate = Math.max(32, Math.min(96, bitrate / 8));
+        final long inicio = (aInicio == null || aInicio.isNaN() || aInicio < 0)
+                ? 0L : (long) Math.floor(aInicio);
+        final String caminho = aFile.getAbsolutePath();
+        final boolean temAudio = this.temAudioCache.computeIfAbsent(caminho, this::probeTemAudio);
+
+        final List<String> cmd = new ArrayList<>(List.of(
+                "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+                "-ss", String.valueOf(inicio), "-i", caminho,
+                "-map", "0:v:0", "-map", "0:a:0?",
+                // min(altura,ih): nao amplia fontes ja pequenas; setpts devolve
+                // o offset da linha do tempo original (grade/legendas continuam).
+                "-vf", "scale=-2:min(" + altura + "\\,ih),setpts=PTS-STARTPTS+" + inicio + "/TB"));
+        if (temAudio) {
+            cmd.addAll(List.of("-af", "asetpts=PTS-STARTPTS+" + inicio + "/TB"));
+        }
+        cmd.addAll(List.of(
+                // maxrate: variante SEMPRE menor que a fonte (sem ele, crf 25
+                // ultrafast pode gerar arquivo maior que um original ja podre
+                // de bitrate — ai a "qualidade baixa" pioraria o stream).
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25",
+                "-maxrate", bitrate + "k", "-bufsize", (bitrate * 2) + "k",
+                "-g", "48", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", audioBitrate + "k",
+                "-movflags", "frag_keyframe+empty_moov+default_base_moof",
+                "-f", "mp4", "pipe:1"));
+
+        final StreamingResponseBody stream = outputStream -> {
+            Process proc = null;
+            try {
+                proc = new ProcessBuilder(cmd).start();
+                final Process atual = proc;
+                // stderr em thread propria: se o pipe encher, o ffmpeg trava.
+                final Thread dreno = new Thread(() -> {
+                    try (InputStream err = atual.getErrorStream()) {
+                        err.readAllBytes();
+                    } catch (IOException ignored) { }
+                }, "ffmpeg-stderr");
+                dreno.setDaemon(true);
+                dreno.start();
+                try (InputStream in = atual.getInputStream()) {
+                    // Buffer grande: transferTo usaria 8KB (muitas escritas
+                    // miudas p/ o nginx/Tor). 128KB reduz chamadas de write.
+                    final byte[] buf = new byte[131072];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        outputStream.write(buf, 0, n);
+                    }
+                    outputStream.flush();
+                }
+            } catch (Exception ignored) {
+                // Cliente desconectou ou ffmpeg falhou: o navegador ve o stream
+                // truncado e dispara o "error" do <video> (recuperacao do player).
+            } finally {
+                if (proc != null) {
+                    proc.destroyForcibly();
+                }
+            }
+        };
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("video/mp4"))
+                // nginx: entrega pedaco a pedaco (o location de video bufferiza).
+                .header("X-Accel-Buffering", "no")
+                .header(HttpHeaders.ACCEPT_RANGES, "none")
+                .body(stream);
+    }
+
+    /** Tem fluxo de audio? (ffprobe; false quando nao da pra ler). */
+    private boolean probeTemAudio(final String aCaminho) {
+        try {
+            final Process processo = new ProcessBuilder(
+                    "ffprobe", "-v", "error", "-select_streams", "a:0",
+                    "-show_entries", "stream=codec_type", "-of", "csv=p=0",
+                    aCaminho).start();
+            if (!processo.waitFor(10, TimeUnit.SECONDS)) {
+                processo.destroyForcibly();
+                return false;
+            }
+            final String saida = new String(processo.getInputStream().readAllBytes(),
+                    StandardCharsets.UTF_8).trim();
+            return processo.exitValue() == 0 && !saida.isEmpty();
+        } catch (final Exception e) {
+            return false;
+        }
     }
 
     /**

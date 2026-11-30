@@ -1,0 +1,47 @@
+package com.hvs.ws.back.app.usecase.usuario;
+
+import com.hvs.ws.back.app.command.usuario.ReadUsuarioCommand;
+import com.hvs.ws.back.app.output.usuario.ReadUsuarioOutput;
+import com.hvs.ws.back.domain.entity.usuario.Usuario;
+import com.hvs.ws.back.domain.entity.usuario.UsuarioDomainGateway;
+import com.hvs.ws.back.domain.entity.usuario.UsuarioId;
+import com.hvs.ws.back.domain.entity.usuario.UsuarioUuid;
+import com.hvs.ws.back.domain.validation.notification.Notification;
+import io.vavr.control.Either;
+import java.util.Optional;
+import static io.vavr.API.Try;
+
+public class ReadUsuarioUseCaseImpl extends ReadUsuarioUseCase {
+
+    private final UsuarioDomainGateway gateway;
+
+    public ReadUsuarioUseCaseImpl(UsuarioDomainGateway gateway) {
+        this.gateway = gateway;
+    }
+
+    @Override
+    public Either<Notification, ReadUsuarioOutput> execute(ReadUsuarioCommand aUsuarioCommand) {
+
+        Optional<Usuario> usuarioDb;
+
+        if (aUsuarioCommand.id() != null) {
+            usuarioDb = this.gateway.read(UsuarioId.from(aUsuarioCommand.id()));
+        } else {
+            usuarioDb = this.gateway.readByUuid(UsuarioUuid.from(aUsuarioCommand.uuid()));
+        }
+
+        if (usuarioDb.isPresent()) {
+            return Try(usuarioDb::get).toEither().bimap(Notification::create, ReadUsuarioOutput::from);
+        } else {
+            String responseId;
+
+            if (aUsuarioCommand.id() != null) {
+                responseId = String.valueOf(aUsuarioCommand.id());
+            } else {
+                responseId = aUsuarioCommand.uuid();
+            }
+
+            return Either.left(Notification.create(new Error("The Usuario with id: " + responseId + " could not be found.")));
+        }
+    }
+}

@@ -214,7 +214,7 @@ public class ProgramaEntity extends BasicEntity {
                              nome,
                              null,
                              null,
-                             null,
+                             temporadas,
                              null,
                              null,
                              null,
@@ -230,7 +230,8 @@ public class ProgramaEntity extends BasicEntity {
                              null,
                              null,
                              null,
-                             null);
+                             generos != null && !generos.isEmpty() ?
+                                     generos.stream().map(GeneroEntity::toDomainChildren).toList() : null);
     }
 
     @Override

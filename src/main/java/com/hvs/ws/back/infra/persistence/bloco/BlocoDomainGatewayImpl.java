@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.util.List;
 import java.util.Optional;
 
 public class BlocoDomainGatewayImpl implements BlocoDomainGateway {
@@ -39,6 +40,14 @@ public class BlocoDomainGatewayImpl implements BlocoDomainGateway {
     public Optional<Bloco> readByUuid(BlocoUuid aUuid) {
 
         return this.repository.findByUuid(aUuid.getValue()).map(BlocoEntity::toDomain);
+    }
+
+    @Override
+    public List<Bloco> readByHorario(String aHorario, Long aGradeId) {
+
+        return this.repository.findAtivosPorHorario(aHorario, aGradeId).stream()
+                .map(BlocoEntity::toDomainChildren)
+                .toList();
     }
 
     @Override

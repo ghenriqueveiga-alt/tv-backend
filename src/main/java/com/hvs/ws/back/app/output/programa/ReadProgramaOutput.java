@@ -97,7 +97,7 @@ public record ReadProgramaOutput(Long aId,
                 aPrograma.getNome(),
                 null,
                 null,
-                null,
+                aPrograma.getTemporadas(),
                 null,
                 null,
                 null,
@@ -113,6 +113,7 @@ public record ReadProgramaOutput(Long aId,
                 null,
                 null,
                 null,
-                null);
+                aPrograma.getGeneros() != null ?
+                        aPrograma.getGeneros().stream().map(ReadGeneroOutput::fromSimple).toList() : null);
     }
 }

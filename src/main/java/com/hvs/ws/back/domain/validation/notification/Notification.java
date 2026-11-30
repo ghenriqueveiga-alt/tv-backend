@@ -65,4 +65,10 @@ public class Notification implements ValidationHandler {
 
 		return this.erros;
 	}
+
+	/** Nome em português usado pelos clients (`erros`) nas respostas 4xx. */
+	public List<Erro> getErros() {
+
+		return this.erros;
+	}
 }

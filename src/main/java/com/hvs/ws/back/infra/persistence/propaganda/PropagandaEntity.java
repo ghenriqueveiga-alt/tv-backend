@@ -26,6 +26,8 @@ public class PropagandaEntity extends BasicEntity {
     @ManyToOne
     @JoinColumn(name = "arquivo_id", referencedColumnName = "id")
     private ArquivoEntity arquivo;
+    /** URL de vídeo externo (YouTube) exibido no lugar do slate. */
+    private String urlVideo;
     private Integer ordem;
     private Integer pagina;
 
@@ -41,6 +43,7 @@ public class PropagandaEntity extends BasicEntity {
                             final String nome,
                             final Integer duracaoSeg,
                             final ArquivoEntity arquivo,
+                            final String urlVideo,
                             final Integer ordem,
                             final Integer pagina) {
 
@@ -52,6 +55,7 @@ public class PropagandaEntity extends BasicEntity {
         this.nome = nome;
         this.duracaoSeg = duracaoSeg;
         this.arquivo = arquivo;
+        this.urlVideo = urlVideo;
         this.ordem = ordem;
         this.pagina = pagina;
     }
@@ -67,6 +71,7 @@ public class PropagandaEntity extends BasicEntity {
                 aPropaganda.getNome(),
                 aPropaganda.getDuracaoSeg(),
                 aPropaganda.getArquivo() != null ? ArquivoEntity.from(aPropaganda.getArquivo().getId().getValue()) : null,
+                aPropaganda.getUrlVideo(),
                 aPropaganda.getOrdem(),
                 aPropaganda.getPagina());
     }
@@ -90,6 +95,7 @@ public class PropagandaEntity extends BasicEntity {
                 nome,
                 duracaoSeg,
                 arquivo != null ? arquivo.toDomain() : null,
+                urlVideo,
                 ordem,
                 pagina);
     }
@@ -100,6 +106,9 @@ public class PropagandaEntity extends BasicEntity {
     }
     public void setId(final Long aId) {
         this.id = aId;
+    }
+    public String getNome() {
+        return this.nome;
     }
     public void setStatusDesc(final String statusDesc) {
         this.statusDesc = statusDesc;

@@ -161,6 +161,17 @@ public class ProgramaApiController {
             return serveFile(cacheFile);
         }
 
+        // Caminho local (ex.: "F:/Programa/capa.jpg"): o HttpClient só aceita
+        // http/https, então antes de tentar a rede serve o arquivo direto —
+        // mesma resolução do endpoint de capa do episódio.
+        if (!capaUrl.startsWith("http://") && !capaUrl.startsWith("https://")) {
+            final File local = resolveLocalFile(capaUrl);
+            if (local.isFile() && local.length() > 0) {
+                return serveFile(local);
+            }
+            return serveFirstEpisodeCapa(aId);
+        }
+
         try {
             final var httpClient = HttpClient.newHttpClient();
             final var request = HttpRequest.newBuilder()
@@ -183,15 +194,41 @@ public class ProgramaApiController {
         return serveFirstEpisodeCapa(aId);
     }
 
+    /** Resolve caminho local de capa: tenta o path como está (existe /app/F:
+     *  no container) e, se não achar, tenta o mesmo arquivo sob /media (bind
+     *  do F:/ do host). */
+    private File resolveLocalFile(final String aPath) {
+        final File direto = new File(aPath);
+        if (direto.isFile()) {
+            return direto;
+        }
+        if (aPath.matches("^[A-Za-z]:[/\\\\].*")) {
+            final String relativo = aPath.substring(3).replace('\\', '/');
+            final File emMedia = new File("/media", relativo);
+            if (emMedia.isFile()) {
+                return emMedia;
+            }
+        }
+        return direto;
+    }
+
     private ResponseEntity<byte[]> serveFirstEpisodeCapa(Long programaId) {
         final var eps = this.episodioJpaRepository.findFirstByProgramaIds(java.util.List.of(programaId));
         if (eps.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
 
-        final var ep = eps.get(0);
+        final String capa = eps.get(0).getCapaUrl();
+        if (capa == null || capa.isBlank()) {
+            return ResponseEntity.notFound().build();
+        }
 
-        return ResponseEntity.notFound().build();
+        final File arquivo = resolveLocalFile(capa);
+        if (!arquivo.isFile() || arquivo.length() == 0) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return serveFile(arquivo);
     }
 
     private ResponseEntity<byte[]> serveFile(final File file) {

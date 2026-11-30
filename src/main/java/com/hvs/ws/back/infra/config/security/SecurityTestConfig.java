@@ -11,7 +11,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
-@Profile({"test", "dev"})
+@Profile("test")
 public class SecurityTestConfig {
 
     @Bean

@@ -45,6 +45,7 @@ public class PatchPropagandaUseCaseImpl extends PatchPropagandaUseCase {
                                                 aIn.aOrdem(),
                                                 aIn.aArquivoId(),
                                                 aIn.aRemoverArquivo(),
+                                                aIn.aUrlVideo(),
                                                 aIn.aPagina(),
                                                 propagandaDb.get());
         propaganda.validate(notification);

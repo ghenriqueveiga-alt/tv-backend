@@ -6,6 +6,7 @@ public record PatchPropagandaCommand(Long aId,
                                      Integer aOrdem,
                                      Long aArquivoId,
                                      Boolean aRemoverArquivo,
+                                     String aUrlVideo,
                                      Integer aPagina) {
 
     public static PatchPropagandaCommand from(final Long aId,
@@ -18,6 +19,7 @@ public record PatchPropagandaCommand(Long aId,
                 aInput.aOrdem,
                 aInput.aArquivoId,
                 aInput.aRemoverArquivo,
+                aInput.aUrlVideo,
                 aInput.aPagina);
     }
 }

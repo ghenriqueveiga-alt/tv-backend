@@ -16,6 +16,8 @@ public class Propaganda extends Entity<PropagandaId> {
     private final String nome;
     private final Integer duracaoSeg;
     private final Arquivo arquivo;
+    /** URL de um vídeo externo (YouTube) exibido no lugar do slate. */
+    private final String urlVideo;
     private final Integer ordem;
     /** Página da grade (aba de episódios) a que a propaganda pertence. */
     private final Integer pagina;
@@ -28,6 +30,7 @@ public class Propaganda extends Entity<PropagandaId> {
                        final String nome,
                        final Integer duracaoSeg,
                        final Arquivo arquivo,
+                       final String urlVideo,
                        final Integer ordem,
                        final Integer pagina) {
 
@@ -39,6 +42,7 @@ public class Propaganda extends Entity<PropagandaId> {
         this.nome = nome;
         this.duracaoSeg = duracaoSeg;
         this.arquivo = arquivo;
+        this.urlVideo = urlVideo;
         this.ordem = ordem;
         this.pagina = pagina;
     }
@@ -48,6 +52,7 @@ public class Propaganda extends Entity<PropagandaId> {
                                     final String aNome,
                                     final Integer aDuracaoSeg,
                                     final Long aArquivoId,
+                                    final String aUrlVideo,
                                     final Integer aOrdem,
                                     final Integer aPagina) {
 
@@ -60,6 +65,7 @@ public class Propaganda extends Entity<PropagandaId> {
                 aNome,
                 aDuracaoSeg,
                 aArquivoId != null ? Arquivo.from(aArquivoId) : null,
+                normalizarUrlVideo(aUrlVideo),
                 aOrdem,
                 aPagina);
     }
@@ -70,6 +76,7 @@ public class Propaganda extends Entity<PropagandaId> {
                                    final Integer aOrdem,
                                    final Long aArquivoId,
                                    final Boolean aRemoverArquivo,
+                                   final String aUrlVideo,
                                    final Integer aPagina,
                                    final Propaganda aPropagandaDB) {
 
@@ -83,6 +90,14 @@ public class Propaganda extends Entity<PropagandaId> {
             arquivo = aPropagandaDB.getArquivo();
         }
 
+        // URL: valor grava, vazio apaga, ausência mantém a atual.
+        final String urlVideo;
+        if (aUrlVideo == null) {
+            urlVideo = aPropagandaDB.getUrlVideo();
+        } else {
+            urlVideo = normalizarUrlVideo(aUrlVideo);
+        }
+
         return new Propaganda(
                 aId != null ? PropagandaId.from(aId) : aPropagandaDB.getId(),
                 aPropagandaDB.getUuid(),
@@ -92,6 +107,7 @@ public class Propaganda extends Entity<PropagandaId> {
                 aNome != null ? aNome : aPropagandaDB.getNome(),
                 aDuracaoSeg != null ? aDuracaoSeg : aPropagandaDB.getDuracaoSeg(),
                 arquivo,
+                urlVideo,
                 aOrdem != null ? aOrdem : aPropagandaDB.getOrdem(),
                 aPagina != null ? aPagina : aPropagandaDB.getPagina());
     }
@@ -104,6 +120,7 @@ public class Propaganda extends Entity<PropagandaId> {
                                   final String aNome,
                                   final Integer aDuracaoSeg,
                                   final Arquivo aArquivo,
+                                  final String aUrlVideo,
                                   final Integer aOrdem,
                                   final Integer aPagina) {
 
@@ -116,6 +133,7 @@ public class Propaganda extends Entity<PropagandaId> {
                 aNome,
                 aDuracaoSeg,
                 aArquivo,
+                aUrlVideo,
                 aOrdem,
                 aPagina);
     }
@@ -132,7 +150,17 @@ public class Propaganda extends Entity<PropagandaId> {
                 null,
                 null,
                 null,
+                null,
                 null);
+    }
+
+    private static String normalizarUrlVideo(final String aUrlVideo) {
+
+        if (aUrlVideo == null || aUrlVideo.isBlank()) {
+            return null;
+        }
+
+        return aUrlVideo.trim();
     }
 
     @Override
@@ -162,6 +190,9 @@ public class Propaganda extends Entity<PropagandaId> {
     public Arquivo getArquivo() {
         return arquivo;
     }
+    public String getUrlVideo() {
+        return urlVideo;
+    }
     public Integer getOrdem() {
         return ordem;
     }
@@ -187,6 +218,7 @@ public class Propaganda extends Entity<PropagandaId> {
                 Objects.equals(nome, propaganda.nome) &&
                 Objects.equals(duracaoSeg, propaganda.duracaoSeg) &&
                 Objects.equals(arquivo, propaganda.arquivo) &&
+                Objects.equals(urlVideo, propaganda.urlVideo) &&
                 Objects.equals(ordem, propaganda.ordem) &&
                 Objects.equals(pagina, propaganda.pagina);
     }
@@ -203,6 +235,7 @@ public class Propaganda extends Entity<PropagandaId> {
                 nome,
                 duracaoSeg,
                 arquivo,
+                urlVideo,
                 ordem,
                 pagina);
     }

@@ -24,7 +24,7 @@ public record ReadGeneroOutput(Long aId,
                 aGenero.getId().getValue(),
                 aGenero.getUuid().getValue(),
                 null,
-                null,
+                aGenero.getNome(),
                 null);
     }
 }

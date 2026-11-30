@@ -13,5 +13,13 @@
     <include file="changes/007-create-bloco.xml"/>
     <include file="changes/008-create-canal.xml"/>
     <include file="changes/009-create-propaganda.xml"/>
+    <include file="changes/010-create-usuario.xml"/>
+    <include file="changes/011-create-chat-mensagem.xml"/>
+    <include file="changes/012-add-chat-mensagem-apagada.xml"/>
+    <include file="changes/013-create-player-quality.xml"/>
+    <include file="changes/014-create-chat-apelido.xml"/>
+    <include file="changes/015-create-chat-banimento.xml"/>
+    <include file="changes/016-add-chat-mensagem-usuario-uuid.xml"/>
+    <include file="changes/017-add-chat-mensagem-autor-admin.xml"/>
 
 </databaseChangeLog>

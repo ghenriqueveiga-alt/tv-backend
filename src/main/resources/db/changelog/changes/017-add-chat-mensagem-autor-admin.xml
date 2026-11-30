@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Contas admin não podem ser banidas do chat; a flag evita exibir o
+         botão e não revela o uuid da conta no histórico/SSE público. -->
+    <changeSet id="017-add-chat-mensagem-autor-admin" author="hvs">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="chat_mensagem" columnName="autor_admin"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="chat_mensagem">
+            <column name="autor_admin" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

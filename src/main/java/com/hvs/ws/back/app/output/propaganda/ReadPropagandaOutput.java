@@ -11,6 +11,7 @@ public record ReadPropagandaOutput(Long aId,
                                    Integer aDuracaoSeg,
                                    Long aArquivoId,
                                    String aArquivoNome,
+                                   String aUrlVideo,
                                    Integer aOrdem,
                                    Integer aPagina) {
 
@@ -26,6 +27,7 @@ public record ReadPropagandaOutput(Long aId,
                 aPropaganda.getDuracaoSeg(),
                 aPropaganda.getArquivo() != null ? aPropaganda.getArquivo().getId().getValue() : null,
                 aPropaganda.getArquivo() != null ? aPropaganda.getArquivo().getNome() : null,
+                aPropaganda.getUrlVideo(),
                 aPropaganda.getOrdem(),
                 aPropaganda.getPagina());
     }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- O perfil dev usa hibernate ddl-auto=update; este changeset documenta
+         a tabela para o perfil prod (ddl-auto=none + liquibase). A chave é o
+         `sub` do JWT do Keycloak, não uma linha da tabela legada `usuario`. -->
+    <changeSet id="015-create-chat-banimento" author="hvs">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="chat_banimento"/></not>
+        </preConditions>
+        <createTable tableName="chat_banimento">
+            <column name="usuario_uuid" type="VARCHAR(255)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="criado_em" type="DATETIME">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

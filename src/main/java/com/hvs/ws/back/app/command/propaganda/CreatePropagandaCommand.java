@@ -5,6 +5,7 @@ public record CreatePropagandaCommand(Long aBlocoId,
                                       String aNome,
                                       Integer aDuracaoSeg,
                                       Long aArquivoId,
+                                      String aUrlVideo,
                                       Integer aOrdem,
                                       Integer aPagina) {
 
@@ -13,6 +14,7 @@ public record CreatePropagandaCommand(Long aBlocoId,
                                                final String aNome,
                                                final Integer aDuracaoSeg,
                                                final Long aArquivoId,
+                                               final String aUrlVideo,
                                                final Integer aOrdem,
                                                final Integer aPagina) {
 
@@ -22,6 +24,7 @@ public record CreatePropagandaCommand(Long aBlocoId,
                 aNome,
                 aDuracaoSeg,
                 aArquivoId,
+                aUrlVideo,
                 aOrdem,
                 aPagina);
     }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- O perfil dev usa hibernate ddl-auto=update; este changeset documenta
+         a tabela para o perfil prod (ddl-auto=none + liquibase). Sem linha
+         inicial: a ausência significa ALTO (arquivo original). -->
+    <changeSet id="013-create-player-quality" author="hvs">
+        <preConditions onFail="MARK_RAN">
+            <not><tableExists tableName="player_quality"/></not>
+        </preConditions>
+        <createTable tableName="player_quality">
+            <column name="id" type="BIGINT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="codigo" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>
