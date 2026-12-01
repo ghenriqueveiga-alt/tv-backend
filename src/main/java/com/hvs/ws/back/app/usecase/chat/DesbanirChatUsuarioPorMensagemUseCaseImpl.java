@@ -42,6 +42,7 @@ public class DesbanirChatUsuarioPorMensagemUseCaseImpl extends DesbanirChatUsuar
     private Either<Notification, ChatBanimentoResultadoOutput> desbanir(final ChatMensagem aMensagem) {
 
         final String uuid = aMensagem.aUsuarioUuid();
+        final String sala = aMensagem.aSala();
         if (uuid == null || uuid.isBlank()) {
             return Either.left(Notification.create(
                     new Erro("Mensagem antiga sem autor identificado. Use o painel Banidos.")));
@@ -49,10 +50,10 @@ public class DesbanirChatUsuarioPorMensagemUseCaseImpl extends DesbanirChatUsuar
 
         return Try(() -> {
             this.banimentos.desbanir(uuid);
-            final var afetadas = this.mensagens.readPorUsuario(uuid).stream()
+            final var afetadas = this.mensagens.readPorUsuario(uuid, sala).stream()
                     .map(mensagem -> ChatMensagemOutput.from(mensagem, this.banimentos))
                     .toList();
-            return new ChatBanimentoResultadoOutput(uuid, false, afetadas);
+            return new ChatBanimentoResultadoOutput(sala, uuid, false, afetadas);
         }).toEither().bimap(Notification::create, resultado -> resultado);
     }
 }

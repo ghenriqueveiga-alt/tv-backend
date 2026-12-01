@@ -9,8 +9,10 @@ import com.hvs.ws.back.app.command.chat.DesbanirChatUsuarioCommand;
 import com.hvs.ws.back.app.command.chat.DesbanirChatUsuarioPorMensagemCommand;
 import com.hvs.ws.back.app.command.chat.ReadChatApelidoCommand;
 import com.hvs.ws.back.app.command.chat.ReadChatBanimentoStatusCommand;
+import com.hvs.ws.back.app.command.chat.ReadChatMensagensCommand;
 import com.hvs.ws.back.app.command.chat.UpdateChatApelidoCommand;
 import com.hvs.ws.back.app.output.chat.ChatBanimentoResultadoOutput;
+import com.hvs.ws.back.app.output.chat.ChatMensagemOutput;
 import com.hvs.ws.back.app.output.chat.ReadChatMensagensOutput;
 import com.hvs.ws.back.app.usecase.chat.BanirChatUsuarioPorMensagemUseCase;
 import com.hvs.ws.back.app.usecase.chat.BanirChatUsuarioUseCase;
@@ -34,6 +36,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -83,11 +86,13 @@ public class ChatApiController {
         this.eventos = eventos;
     }
 
-    /** Histórico: últimas mensagens, mais antiga primeiro. Público. */
+    /** Histórico de uma sala: últimas mensagens, mais antiga primeiro. Público. */
     @GetMapping
-    public ResponseEntity<?> historico(@RequestParam(required = false, defaultValue = "100") Integer limite) {
+    public ResponseEntity<?> historico(
+            @RequestParam(required = false, defaultValue = "100") Integer limite,
+            @RequestParam(required = false, defaultValue = "geral") String sala) {
 
-        return this.readChatMensagensUseCase.execute(limite)
+        return this.readChatMensagensUseCase.execute(new ReadChatMensagensCommand(limite, sala))
                 .fold(error -> new ResponseEntity<>(error, HttpStatus.CONFLICT),
                         success -> new ResponseEntity<>(success, HttpStatus.OK));
     }
@@ -151,30 +156,32 @@ public class ChatApiController {
     /** Banimento só do chat: a conta continua ativa no Keycloak. */
     @PostMapping("/banimentos")
     public ResponseEntity<?> banir(@AuthenticationPrincipal Jwt jwt,
-                                   @RequestBody BanirChatUsuarioInput aInput) {
+                                   @RequestBody BanirChatUsuarioInput aInput,
+                                   @RequestParam(required = false, defaultValue = "geral") String sala) {
 
         if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
             return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
 
         final var comando = new BanirChatUsuarioCommand(
-                aInput == null ? null : aInput.aUsuarioUuid(), jwt.getSubject());
+                aInput == null ? null : aInput.aUsuarioUuid(), jwt.getSubject(), sala);
 
         return this.banirChatUsuarioUseCase.execute(comando)
                 .fold(error -> new ResponseEntity<>(error, HttpStatus.BAD_REQUEST),
                         this::publicarBanimento);
     }
 
-    /** Desfaz o banimento; o SSE avisa todos os espectadores. */
+    /** Desfaz o banimento; o SSE da sala avisa todos os espectadores. */
     @DeleteMapping("/banimentos/{uuid}")
-    public ResponseEntity<?> desbanir(@PathVariable("uuid") String aUuid) {
+    public ResponseEntity<?> desbanir(@PathVariable("uuid") String aUuid,
+                                      @RequestParam(required = false, defaultValue = "geral") String sala) {
 
-        return this.desbanirChatUsuarioUseCase.execute(new DesbanirChatUsuarioCommand(aUuid))
+        return this.desbanirChatUsuarioUseCase.execute(new DesbanirChatUsuarioCommand(aUuid, sala))
                 .fold(error -> new ResponseEntity<>(error, HttpStatus.BAD_REQUEST),
                         this::publicarBanimento);
     }
 
-    /** Banimento pelo botão ao lado do nome: o autor vem da mensagem, não do cliente. */
+    /** Banimento pelo botão ao lado do nome: o autor e a sala vêm da mensagem. */
     @PostMapping("/mensagens/{id}/banir")
     public ResponseEntity<?> banirPorMensagem(@AuthenticationPrincipal Jwt jwt,
                                               @PathVariable("id") Long aId) {
@@ -200,6 +207,7 @@ public class ChatApiController {
     /**
      * Envio exige conta: o SecurityConfig só deixa passar com Bearer JWT, e o
      * apelido da mensagem vem do token — o `aApelido` do corpo é ignorado.
+     * `aSala` define em qual chat a mensagem aparece.
      */
     @PostMapping
     public ResponseEntity<?> enviar(@AuthenticationPrincipal Jwt jwt,
@@ -209,7 +217,11 @@ public class ChatApiController {
 
         final boolean autorAdmin = ehAdmin(jwt);
         final var comando = new CreateChatMensagemCommand(
-                apelidoDaConta(jwt), aInput.aTexto(), jwt.getSubject(), autorAdmin);
+                ChatMensagem.normalizarSala(aInput == null ? null : aInput.aSala()),
+                apelidoDaConta(jwt),
+                aInput == null ? null : aInput.aTexto(),
+                jwt.getSubject(),
+                autorAdmin);
         return this.createChatMensagemUseCase.execute(comando)
                 .fold(error -> new ResponseEntity<>(error, HttpStatus.BAD_REQUEST),
                         success -> {
@@ -220,8 +232,8 @@ public class ChatApiController {
 
     /**
      * Moderação: o SecurityConfig libera DELETE só para role admin. A mensagem
-     * não some — o texto é trocado pela frase padrão e o evento SSE avisa a
-     * todos os espectadores (inclusive quem não tem conta).
+     * não some — o texto é trocado pela frase padrão e o evento SSE avisa os
+     * espectadores da sala dela.
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<?> apagar(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
@@ -236,15 +248,15 @@ public class ChatApiController {
                         });
     }
 
-    /** Limpeza total (admin): remove todas as mensagens e avisa todos os
-     *  espectadores para esvaziarem a lista em tempo real. Rota estática
-     *  `/todos` tem precedência sobre `/{id}` do Spring. */
+    /** Limpeza de uma sala (admin): avisa só os espectadores daquela linha.
+     *  Rota estática `/todos` tem precedência sobre `/{id}` do Spring. */
     @DeleteMapping("/todos")
-    public ResponseEntity<?> limparTodos(@AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<?> limparTodos(@AuthenticationPrincipal Jwt jwt,
+                                         @RequestParam(required = false, defaultValue = "geral") String sala) {
 
         if (jwt == null) return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
 
-        return this.clearChatMensagensUseCase.execute(null)
+        return this.clearChatMensagensUseCase.execute(ChatMensagem.normalizarSala(sala))
                 .fold(error -> new ResponseEntity<>(error, HttpStatus.BAD_REQUEST),
                         success -> {
                             this.eventos.publicarLimpeza(success);
@@ -252,22 +264,26 @@ public class ChatApiController {
                         });
     }
 
-    /** SSE: `mensagem` para nova, `mensagem-atualizada` para moderada,
+    /** SSE por sala: `mensagem` para nova, `mensagem-atualizada` para moderada,
      *  `mensagens-atualizadas` para apagamento em massa ao banir,
-     *  `chat-limpo` para limpeza total, `chat-banimento` para ban/unban,
+     *  `chat-limpo` para limpeza da sala, `chat-banimento` para ban/unban,
      *  `conectado` ao abrir. */
     @GetMapping(value = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter eventos() {
+    public SseEmitter eventos(@RequestParam(required = false, defaultValue = "geral") String sala) {
 
-        return this.eventos.inscrever();
+        return this.eventos.inscrever(sala);
     }
 
     /** Publica o estado do banimento e as mensagens já alteradas no banco. */
     private ResponseEntity<?> publicarBanimento(final ChatBanimentoResultadoOutput aResultado) {
 
-        this.eventos.publicarBanimento();
-        this.eventos.publicarMensagensAtualizadas(
-                new ReadChatMensagensOutput(aResultado.aMensagens()));
+        final String sala = ChatMensagem.normalizarSala(aResultado.aSala());
+        final List<ChatMensagemOutput> mensagens =
+                aResultado.aMensagens().stream()
+                        .filter(mensagem -> sala.equals(mensagem.aSala()))
+                        .toList();
+        this.eventos.publicarBanimento(sala);
+        this.eventos.publicarMensagensAtualizadas(sala, new ReadChatMensagensOutput(mensagens));
         return new ResponseEntity<>(aResultado, HttpStatus.OK);
     }
 

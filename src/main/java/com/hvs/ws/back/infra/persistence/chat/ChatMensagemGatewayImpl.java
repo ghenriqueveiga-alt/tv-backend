@@ -2,6 +2,7 @@ package com.hvs.ws.back.infra.persistence.chat;
 
 import com.hvs.ws.back.domain.entity.chat.ChatMensagem;
 import com.hvs.ws.back.domain.entity.chat.ChatMensagemGateway;
+import jakarta.transaction.Transactional;
 import org.springframework.data.domain.PageRequest;
 
 import java.util.ArrayList;
@@ -24,9 +25,11 @@ public class ChatMensagemGatewayImpl implements ChatMensagemGateway {
     }
 
     @Override
-    public List<ChatMensagem> readUltimas(final int aLimite) {
+    public List<ChatMensagem> readUltimas(final int aLimite, final String aSala) {
 
-        final var entidades = this.repository.findUltimas(PageRequest.of(0, Math.max(1, Math.min(aLimite, 200))));
+        final String sala = ChatMensagem.normalizarSala(aSala);
+        final var entidades = this.repository.findUltimas(sala,
+                PageRequest.of(0, Math.max(1, Math.min(aLimite, 200))));
         final var mensagens = new ArrayList<ChatMensagem>(entidades.size());
         for (int i = entidades.size() - 1; i >= 0; i--) {
             mensagens.add(entidades.get(i).toDomain());
@@ -36,11 +39,11 @@ public class ChatMensagemGatewayImpl implements ChatMensagemGateway {
     }
 
     @Override
-    public List<ChatMensagem> readPorUsuario(final String aUsuarioUuid) {
+    public List<ChatMensagem> readPorUsuario(final String aUsuarioUuid, final String aSala) {
 
         if (aUsuarioUuid == null || aUsuarioUuid.isBlank()) return List.of();
 
-        return this.repository.findByUsuarioUuid(aUsuarioUuid).stream()
+        return this.repository.findByUsuarioUuidAndSala(aUsuarioUuid, ChatMensagem.normalizarSala(aSala)).stream()
                 .map(ChatMensagemEntity::toDomain)
                 .toList();
     }
@@ -58,11 +61,12 @@ public class ChatMensagemGatewayImpl implements ChatMensagemGateway {
     }
 
     @Override
-    public List<ChatMensagem> apagarPorUsuario(final String aUsuarioUuid) {
+    public List<ChatMensagem> apagarPorUsuario(final String aUsuarioUuid, final String aSala) {
 
         if (aUsuarioUuid == null || aUsuarioUuid.isBlank()) return List.of();
 
-        final var apagadas = this.repository.findByUsuarioUuid(aUsuarioUuid).stream()
+        final String sala = ChatMensagem.normalizarSala(aSala);
+        final var apagadas = this.repository.findByUsuarioUuidAndSala(aUsuarioUuid, sala).stream()
                 .map(mensagem -> ChatMensagemEntity.from(mensagem.toDomain().apagar()))
                 .toList();
 
@@ -72,8 +76,9 @@ public class ChatMensagemGatewayImpl implements ChatMensagemGateway {
     }
 
     @Override
-    public void limpar() {
+    @Transactional
+    public void limpar(final String aSala) {
 
-        this.repository.deleteAll();
+        this.repository.deleteBySala(ChatMensagem.normalizarSala(aSala));
     }
 }

@@ -48,7 +48,8 @@ public class CreateChatMensagemUseCaseImpl extends CreateChatMensagemUseCase {
         }
         if (notification.hasError()) return Either.left(notification);
 
-        return salvar(ChatMensagem.create(apelido, texto, aIn.aUsuarioUuid(), aIn.aAutorAdmin()));
+        return salvar(ChatMensagem.create(aIn.aSala(), apelido, texto,
+                aIn.aUsuarioUuid(), aIn.aAutorAdmin()));
     }
 
     @Transactional

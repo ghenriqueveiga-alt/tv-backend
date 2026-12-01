@@ -13,7 +13,7 @@ import jakarta.transaction.Transactional;
 
 import static io.vavr.API.Try;
 
-/** Banimento a partir de uma mensagem: o uuid do autor nunca sai do backend. */
+/** Banimento a partir de uma mensagem: o autor e a sala vêm do backend. */
 public class BanirChatUsuarioPorMensagemUseCaseImpl extends BanirChatUsuarioPorMensagemUseCase {
 
     private final ChatMensagemGateway mensagens;
@@ -44,6 +44,7 @@ public class BanirChatUsuarioPorMensagemUseCaseImpl extends BanirChatUsuarioPorM
                                                                      final String aAdminUuid) {
 
         final String uuid = aMensagem.aUsuarioUuid();
+        final String sala = aMensagem.aSala();
         if (uuid == null || uuid.isBlank()) {
             return Either.left(Notification.create(
                     new Erro("Mensagem antiga sem autor identificado. Use o painel Banidos.")));
@@ -54,10 +55,10 @@ public class BanirChatUsuarioPorMensagemUseCaseImpl extends BanirChatUsuarioPorM
 
         return Try(() -> {
             this.banimentos.banir(uuid);
-            final var afetadas = this.mensagens.apagarPorUsuario(uuid).stream()
+            final var afetadas = this.mensagens.apagarPorUsuario(uuid, sala).stream()
                     .map(mensagem -> ChatMensagemOutput.from(mensagem, this.banimentos))
                     .toList();
-            return new ChatBanimentoResultadoOutput(uuid, true, afetadas);
+            return new ChatBanimentoResultadoOutput(sala, uuid, true, afetadas);
         }).toEither().bimap(Notification::create, resultado -> resultado);
     }
 }

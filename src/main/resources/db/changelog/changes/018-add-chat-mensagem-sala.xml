@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Cada linha vermelha tem seu próprio chat. Mensagens antigas passam a
+         pertencer à sala 'geral', que é o ao-vivo sem linha escolhida. -->
+    <changeSet id="018-add-chat-mensagem-sala" author="hvs">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="chat_mensagem" columnName="sala"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="chat_mensagem">
+            <column name="sala" type="VARCHAR(100)" defaultValue="geral">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

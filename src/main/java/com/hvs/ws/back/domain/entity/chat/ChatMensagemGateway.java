@@ -7,20 +7,20 @@ public interface ChatMensagemGateway {
 
     ChatMensagem create(ChatMensagem aMensagem);
 
-    /** Últimas mensagens, em ordem cronológica (mais antiga primeiro). */
-    List<ChatMensagem> readUltimas(int aLimite);
+    /** Últimas mensagens de uma sala, em ordem cronológica (mais antiga primeiro). */
+    List<ChatMensagem> readUltimas(int aLimite, String aSala);
 
-    /** Mensagens de uma conta, em ordem cronológica. */
-    List<ChatMensagem> readPorUsuario(String aUsuarioUuid);
+    /** Mensagens de uma conta em uma sala, em ordem cronológica. */
+    List<ChatMensagem> readPorUsuario(String aUsuarioUuid, String aSala);
 
     Optional<ChatMensagem> findById(Long aId);
 
     /** Persiste a alteração feita pela moderação (texto + flag `apagada`). */
     ChatMensagem atualizar(ChatMensagem aMensagem);
 
-    /** Marca como apagadas todas as mensagens da conta e devolve as alterações. */
-    List<ChatMensagem> apagarPorUsuario(String aUsuarioUuid);
+    /** Marca como apagadas as mensagens da conta na sala e devolve as alterações. */
+    List<ChatMensagem> apagarPorUsuario(String aUsuarioUuid, String aSala);
 
-    /** Remove fisicamente todas as mensagens do chat. */
-    void limpar();
+    /** Remove fisicamente todas as mensagens de uma sala. */
+    void limpar(String aSala);
 }

@@ -21,5 +21,6 @@
     <include file="changes/015-create-chat-banimento.xml"/>
     <include file="changes/016-add-chat-mensagem-usuario-uuid.xml"/>
     <include file="changes/017-add-chat-mensagem-autor-admin.xml"/>
+    <include file="changes/018-add-chat-mensagem-sala.xml"/>
 
 </databaseChangeLog>

@@ -4,6 +4,7 @@ import com.hvs.ws.back.app.command.chat.BanirChatUsuarioCommand;
 import com.hvs.ws.back.app.output.chat.ChatBanimentoResultadoOutput;
 import com.hvs.ws.back.app.output.chat.ChatMensagemOutput;
 import com.hvs.ws.back.domain.entity.chat.ChatBanimentoGateway;
+import com.hvs.ws.back.domain.entity.chat.ChatMensagem;
 import com.hvs.ws.back.domain.entity.chat.ChatMensagemGateway;
 import com.hvs.ws.back.domain.validation.notification.Erro;
 import com.hvs.ws.back.domain.validation.notification.Notification;
@@ -31,6 +32,7 @@ public class BanirChatUsuarioUseCaseImpl extends BanirChatUsuarioUseCase {
                 ? "" : aIn.aUsuarioUuid().trim();
         final String admin = aIn == null || aIn.aAdminUuid() == null
                 ? "" : aIn.aAdminUuid().trim();
+        final String sala = aIn == null ? ChatMensagem.SALA_GERAL : ChatMensagem.normalizarSala(aIn.aSala());
         final var notification = Notification.create();
 
         if (uuid.isEmpty()) {
@@ -41,19 +43,20 @@ public class BanirChatUsuarioUseCaseImpl extends BanirChatUsuarioUseCase {
         }
         if (notification.hasError()) return Either.left(notification);
 
-        return banir(uuid);
+        return banir(uuid, sala);
     }
 
     @Transactional
-    private Either<Notification, ChatBanimentoResultadoOutput> banir(final String aUuid) {
+    private Either<Notification, ChatBanimentoResultadoOutput> banir(final String aUuid, final String aSala) {
 
         return Try(() -> {
             this.gateway.banir(aUuid);
-            // Ao banir, todas as mensagens da conta viram a frase de moderação.
-            final var afetadas = this.mensagens.apagarPorUsuario(aUuid).stream()
+            // O banimento é global, mas só as mensagens desta sala são marcadas
+            // e publicadas — as outras linhas continuam com seu histórico.
+            final var afetadas = this.mensagens.apagarPorUsuario(aUuid, aSala).stream()
                     .map(mensagem -> ChatMensagemOutput.from(mensagem, this.gateway))
                     .toList();
-            return new ChatBanimentoResultadoOutput(aUuid, true, afetadas);
+            return new ChatBanimentoResultadoOutput(aSala, aUuid, true, afetadas);
         }).toEither().bimap(Notification::create, resultado -> resultado);
     }
 }

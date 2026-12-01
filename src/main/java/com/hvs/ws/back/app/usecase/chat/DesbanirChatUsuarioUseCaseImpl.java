@@ -4,6 +4,7 @@ import com.hvs.ws.back.app.command.chat.DesbanirChatUsuarioCommand;
 import com.hvs.ws.back.app.output.chat.ChatBanimentoResultadoOutput;
 import com.hvs.ws.back.app.output.chat.ChatMensagemOutput;
 import com.hvs.ws.back.domain.entity.chat.ChatBanimentoGateway;
+import com.hvs.ws.back.domain.entity.chat.ChatMensagem;
 import com.hvs.ws.back.domain.entity.chat.ChatMensagemGateway;
 import com.hvs.ws.back.domain.validation.notification.Erro;
 import com.hvs.ws.back.domain.validation.notification.Notification;
@@ -29,23 +30,24 @@ public class DesbanirChatUsuarioUseCaseImpl extends DesbanirChatUsuarioUseCase {
 
         final String uuid = aIn == null || aIn.aUsuarioUuid() == null
                 ? "" : aIn.aUsuarioUuid().trim();
+        final String sala = aIn == null ? ChatMensagem.SALA_GERAL : ChatMensagem.normalizarSala(aIn.aSala());
         if (uuid.isEmpty()) {
             return Either.left(Notification.create(new Erro("Conta inválida.")));
         }
 
-        return desbanir(uuid);
+        return desbanir(uuid, sala);
     }
 
     @Transactional
-    private Either<Notification, ChatBanimentoResultadoOutput> desbanir(final String aUuid) {
+    private Either<Notification, ChatBanimentoResultadoOutput> desbanir(final String aUuid, final String aSala) {
 
         return Try(() -> {
             this.gateway.desbanir(aUuid);
-            // As mensagens continuam apagadas; só o estado do botão muda.
-            final var afetadas = this.mensagens.readPorUsuario(aUuid).stream()
+            // As mensagens continuam apagadas; só o estado do botão muda nesta sala.
+            final var afetadas = this.mensagens.readPorUsuario(aUuid, aSala).stream()
                     .map(mensagem -> ChatMensagemOutput.from(mensagem, this.gateway))
                     .toList();
-            return new ChatBanimentoResultadoOutput(aUuid, false, afetadas);
+            return new ChatBanimentoResultadoOutput(aSala, aUuid, false, afetadas);
         }).toEither().bimap(Notification::create, resultado -> resultado);
     }
 }

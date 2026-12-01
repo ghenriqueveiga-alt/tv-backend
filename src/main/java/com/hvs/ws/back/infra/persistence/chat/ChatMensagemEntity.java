@@ -14,6 +14,12 @@ public class ChatMensagemEntity extends BasicEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Sala do chat: uma por linha vermelha. DEFAULT 'geral' mantém as
+    // mensagens antigas visíveis no ao-vivo comum após o update do schema.
+    @Column(name = "sala", nullable = false, length = ChatMensagem.SALA_MAX,
+            columnDefinition = "VARCHAR(100) DEFAULT 'geral'")
+    private String sala;
+
     @Column(name = "apelido", nullable = false, length = ChatMensagem.APELIDO_MAX)
     private String apelido;
 
@@ -42,6 +48,7 @@ public class ChatMensagemEntity extends BasicEntity {
 
         final var entity = new ChatMensagemEntity();
         entity.id = aMensagem.aId();
+        entity.sala = aMensagem.aSala();
         entity.apelido = aMensagem.aApelido();
         entity.texto = aMensagem.aTexto();
         entity.criadoEm = aMensagem.aCriadoEm();
@@ -54,7 +61,7 @@ public class ChatMensagemEntity extends BasicEntity {
 
     public ChatMensagem toDomain() {
 
-        return new ChatMensagem(this.id, this.apelido, this.texto,
+        return new ChatMensagem(this.id, this.sala, this.apelido, this.texto,
                 this.criadoEm, this.apagada, this.usuarioUuid, this.autorAdmin);
     }
 
