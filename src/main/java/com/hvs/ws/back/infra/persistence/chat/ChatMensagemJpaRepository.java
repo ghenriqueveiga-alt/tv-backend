@@ -16,6 +16,8 @@ public interface ChatMensagemJpaRepository extends JpaRepository<ChatMensagemEnt
 
     List<ChatMensagemEntity> findByUsuarioUuidAndSala(String aUsuarioUuid, String aSala);
 
+    /** Limpa a sala sem tocar nas mensagens permanentes dos administradores. */
     @Modifying
-    void deleteBySala(String aSala);
+    @Query("delete from ChatMensagemEntity c where c.sala = :sala and c.autorAdmin = false")
+    void deleteBySalaAndAutorAdminFalse(@Param("sala") String aSala);
 }

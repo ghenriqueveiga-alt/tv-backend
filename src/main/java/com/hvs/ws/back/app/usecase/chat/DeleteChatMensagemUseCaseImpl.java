@@ -30,9 +30,18 @@ public class DeleteChatMensagemUseCaseImpl extends DeleteChatMensagemUseCase {
             return Either.left(Notification.create(new Erro("Mensagem inválida.")));
         }
 
-        return this.gateway.findById(aId)
-                .map(mensagem -> salvar(mensagem.apagar()))
-                .orElseGet(() -> Either.left(Notification.create(new Erro("Mensagem não encontrada."))));
+        final var encontrada = this.gateway.findById(aId);
+        if (encontrada.isEmpty()) {
+            return Either.left(Notification.create(new Erro("Mensagem não encontrada.")));
+        }
+
+        final var mensagem = encontrada.get();
+        if (mensagem.aAutorAdmin()) {
+            return Either.left(Notification.create(
+                    new Erro("Mensagens de administradores não podem ser apagadas.")));
+        }
+
+        return salvar(mensagem.apagar());
     }
 
     @Transactional

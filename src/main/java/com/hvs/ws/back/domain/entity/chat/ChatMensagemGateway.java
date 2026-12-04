@@ -18,9 +18,10 @@ public interface ChatMensagemGateway {
     /** Persiste a alteração feita pela moderação (texto + flag `apagada`). */
     ChatMensagem atualizar(ChatMensagem aMensagem);
 
-    /** Marca como apagadas as mensagens da conta na sala e devolve as alterações. */
+    /** Marca como apagadas as mensagens da conta na sala e devolve as alterações.
+     *  Mensagens de administradores são preservadas. */
     List<ChatMensagem> apagarPorUsuario(String aUsuarioUuid, String aSala);
 
-    /** Remove fisicamente todas as mensagens de uma sala. */
+    /** Remove fisicamente as mensagens de uma sala, preservando as de admin. */
     void limpar(String aSala);
 }

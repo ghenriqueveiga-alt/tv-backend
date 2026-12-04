@@ -67,6 +67,7 @@ public class ChatMensagemGatewayImpl implements ChatMensagemGateway {
 
         final String sala = ChatMensagem.normalizarSala(aSala);
         final var apagadas = this.repository.findByUsuarioUuidAndSala(aUsuarioUuid, sala).stream()
+                .filter(mensagem -> !mensagem.toDomain().aAutorAdmin())
                 .map(mensagem -> ChatMensagemEntity.from(mensagem.toDomain().apagar()))
                 .toList();
 
@@ -79,6 +80,6 @@ public class ChatMensagemGatewayImpl implements ChatMensagemGateway {
     @Transactional
     public void limpar(final String aSala) {
 
-        this.repository.deleteBySala(ChatMensagem.normalizarSala(aSala));
+        this.repository.deleteBySalaAndAutorAdminFalse(ChatMensagem.normalizarSala(aSala));
     }
 }

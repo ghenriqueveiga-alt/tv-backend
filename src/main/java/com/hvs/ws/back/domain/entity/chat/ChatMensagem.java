@@ -47,10 +47,11 @@ public record ChatMensagem(Long aId,
         return sala.isEmpty() ? SALA_GERAL : sala.substring(0, Math.min(sala.length(), SALA_MAX));
     }
 
-    /** Substitui o texto pela frase de moderação (idempotente). */
+    /** Substitui o texto pela frase de moderação (idempotente). Mensagens de
+     *  administradores são permanentes e não podem ser apagadas. */
     public ChatMensagem apagar() {
 
-        if (this.aApagada) return this;
+        if (this.aApagada || this.aAutorAdmin) return this;
         return new ChatMensagem(this.aId, this.aSala, this.aApelido, TEXTO_APAGADO,
                 this.aCriadoEm, true, this.aUsuarioUuid, this.aAutorAdmin);
     }
