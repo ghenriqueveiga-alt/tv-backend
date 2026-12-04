@@ -22,6 +22,6 @@ public interface ChatMensagemGateway {
      *  Mensagens de administradores são preservadas. */
     List<ChatMensagem> apagarPorUsuario(String aUsuarioUuid, String aSala);
 
-    /** Remove fisicamente as mensagens de uma sala, preservando as de admin. */
+    /** Remove fisicamente todas as mensagens de uma sala, inclusive as de admin. */
     void limpar(String aSala);
 }

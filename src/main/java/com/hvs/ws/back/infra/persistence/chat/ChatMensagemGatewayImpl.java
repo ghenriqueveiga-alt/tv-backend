@@ -80,6 +80,6 @@ public class ChatMensagemGatewayImpl implements ChatMensagemGateway {
     @Transactional
     public void limpar(final String aSala) {
 
-        this.repository.deleteBySalaAndAutorAdminFalse(ChatMensagem.normalizarSala(aSala));
+        this.repository.deleteBySala(ChatMensagem.normalizarSala(aSala));
     }
 }

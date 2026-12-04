@@ -48,7 +48,8 @@ public record ChatMensagem(Long aId,
     }
 
     /** Substitui o texto pela frase de moderação (idempotente). Mensagens de
-     *  administradores são permanentes e não podem ser apagadas. */
+     *  administradores não podem ser apagadas individualmente; a limpeza da
+     *  sala remove todas, inclusive as delas. */
     public ChatMensagem apagar() {
 
         if (this.aApagada || this.aAutorAdmin) return this;
