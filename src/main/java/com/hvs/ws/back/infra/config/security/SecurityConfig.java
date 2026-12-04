@@ -48,6 +48,13 @@ class SecurityConfig {
                 .authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/chat/apelido")
                 .authenticated()
+                // Presença: o heartbeat exige conta (quem é vem do JWT); a
+                // listagem de conectados é só do admin e precisa vir ANTES do
+                // GET público de /chat/**.
+                .requestMatchers(HttpMethod.POST, "/api/v1/chat/presenca")
+                .authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/chat/presenca")
+                .hasRole("admin")
                 // Banimentos: a listagem é GET, então precisa vir ANTES do
                 // GET público de /chat/**. Só admin lê e altera.
                 .requestMatchers(HttpMethod.GET, "/api/v1/chat/banimentos")

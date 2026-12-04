@@ -5,6 +5,7 @@ import com.hvs.ws.back.app.command.chat.BanirChatUsuarioCommand;
 import com.hvs.ws.back.app.command.chat.BanirChatUsuarioInput;
 import com.hvs.ws.back.app.command.chat.BanirChatUsuarioPorMensagemCommand;
 import com.hvs.ws.back.app.command.chat.CreateChatMensagemCommand;
+import com.hvs.ws.back.app.command.chat.CreateChatPresencaCommand;
 import com.hvs.ws.back.app.command.chat.DesbanirChatUsuarioCommand;
 import com.hvs.ws.back.app.command.chat.DesbanirChatUsuarioPorMensagemCommand;
 import com.hvs.ws.back.app.command.chat.ReadChatApelidoCommand;
@@ -13,6 +14,8 @@ import com.hvs.ws.back.app.command.chat.ReadChatMensagensCommand;
 import com.hvs.ws.back.app.command.chat.UpdateChatApelidoCommand;
 import com.hvs.ws.back.app.output.chat.ChatBanimentoResultadoOutput;
 import com.hvs.ws.back.app.output.chat.ChatMensagemOutput;
+import com.hvs.ws.back.app.output.chat.ChatPresencaListaOutput;
+import com.hvs.ws.back.app.output.chat.ChatPresencaOutput;
 import com.hvs.ws.back.app.output.chat.ReadChatMensagensOutput;
 import com.hvs.ws.back.app.usecase.chat.BanirChatUsuarioPorMensagemUseCase;
 import com.hvs.ws.back.app.usecase.chat.BanirChatUsuarioUseCase;
@@ -56,6 +59,7 @@ public class ChatApiController {
     private final BanirChatUsuarioPorMensagemUseCase banirPorMensagemUseCase;
     private final DesbanirChatUsuarioPorMensagemUseCase desbanirPorMensagemUseCase;
     private final ChatEventHub eventos;
+    private final ChatPresencaHub presencas;
 
     public ChatApiController(final CreateChatMensagemUseCase createChatMensagemUseCase,
                              final ReadChatMensagensUseCase readChatMensagensUseCase,
@@ -69,7 +73,8 @@ public class ChatApiController {
                              final DesbanirChatUsuarioUseCase desbanirChatUsuarioUseCase,
                              final BanirChatUsuarioPorMensagemUseCase banirPorMensagemUseCase,
                              final DesbanirChatUsuarioPorMensagemUseCase desbanirPorMensagemUseCase,
-                             final ChatEventHub eventos) {
+                             final ChatEventHub eventos,
+                             final ChatPresencaHub presencas) {
 
         this.createChatMensagemUseCase = createChatMensagemUseCase;
         this.readChatMensagensUseCase = readChatMensagensUseCase;
@@ -84,6 +89,7 @@ public class ChatApiController {
         this.banirPorMensagemUseCase = banirPorMensagemUseCase;
         this.desbanirPorMensagemUseCase = desbanirPorMensagemUseCase;
         this.eventos = eventos;
+        this.presencas = presencas;
     }
 
     /** Histórico de uma sala: últimas mensagens, mais antiga primeiro. Público. */
@@ -142,6 +148,40 @@ public class ChatApiController {
                 .execute(new ReadChatBanimentoStatusCommand(jwt.getSubject()))
                 .fold(error -> new ResponseEntity<>(error, HttpStatus.BAD_REQUEST),
                         success -> new ResponseEntity<>(success, HttpStatus.OK));
+    }
+
+    /**
+     * Heartbeat de presença: a conta logada se anuncia na sala atual. O
+     * apelido e o papel de admin vêm do JWT/apelido salvo, nunca do corpo.
+     */
+    @PostMapping("/presenca")
+    public ResponseEntity<?> registrarPresenca(@AuthenticationPrincipal Jwt jwt,
+                                               @RequestBody(required = false) CreateChatPresencaCommand aInput) {
+
+        if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+        }
+
+        this.presencas.registrar(
+                aInput == null ? null : aInput.aSala(),
+                jwt.getSubject(),
+                apelidoDaConta(jwt),
+                ehAdmin(jwt));
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+    }
+
+    /** Quem está conectado agora na sala (admin). Cada linha tem sua lista. */
+    @GetMapping("/presenca")
+    public ResponseEntity<?> presenca(@RequestParam(required = false, defaultValue = "geral") String sala) {
+
+        final List<ChatPresencaOutput> conectados = this.presencas.listar(sala).stream()
+                .map(presenca -> new ChatPresencaOutput(
+                        presenca.aUsuarioUuid(),
+                        presenca.aApelido(),
+                        presenca.aAdmin(),
+                        presenca.aVistoEm()))
+                .toList();
+        return new ResponseEntity<>(new ChatPresencaListaOutput(conectados), HttpStatus.OK);
     }
 
     /** Lista de contas banidas (admin). Nomes vêm do Keycloak; uuid é o `sub`. */
