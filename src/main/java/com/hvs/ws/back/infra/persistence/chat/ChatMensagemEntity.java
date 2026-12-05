@@ -41,6 +41,11 @@ public class ChatMensagemEntity extends BasicEntity {
     @Column(name = "autor_admin", nullable = false, columnDefinition = "TINYINT(1) DEFAULT 0")
     private boolean autorAdmin;
 
+    // Texto anterior à moderação; permite desfazer a exclusão. Null nas
+    // mensagens apagadas antes desta coluna existir.
+    @Column(name = "texto_original", length = ChatMensagem.TEXTO_MAX)
+    private String textoOriginal;
+
     public ChatMensagemEntity() {
     }
 
@@ -55,6 +60,7 @@ public class ChatMensagemEntity extends BasicEntity {
         entity.apagada = aMensagem.aApagada();
         entity.usuarioUuid = aMensagem.aUsuarioUuid();
         entity.autorAdmin = aMensagem.aAutorAdmin();
+        entity.textoOriginal = aMensagem.aTextoOriginal();
 
         return entity;
     }
@@ -62,7 +68,8 @@ public class ChatMensagemEntity extends BasicEntity {
     public ChatMensagem toDomain() {
 
         return new ChatMensagem(this.id, this.sala, this.apelido, this.texto,
-                this.criadoEm, this.apagada, this.usuarioUuid, this.autorAdmin);
+                this.criadoEm, this.apagada, this.usuarioUuid, this.autorAdmin,
+                this.textoOriginal);
     }
 
     @Override

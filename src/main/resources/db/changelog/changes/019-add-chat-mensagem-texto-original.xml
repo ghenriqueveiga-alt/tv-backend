@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Guarda o texto anterior à moderação para permitir desfazer a exclusão.
+         Mensagens apagadas antes desta coluna existir ficam com NULL e não têm
+         o conteúdo original recuperável. -->
+    <changeSet id="019-add-chat-mensagem-texto-original" author="hvs">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="chat_mensagem" columnName="texto_original"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="chat_mensagem">
+            <column name="texto_original" type="VARCHAR(300)"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

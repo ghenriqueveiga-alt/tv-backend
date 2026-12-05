@@ -22,5 +22,6 @@
     <include file="changes/016-add-chat-mensagem-usuario-uuid.xml"/>
     <include file="changes/017-add-chat-mensagem-autor-admin.xml"/>
     <include file="changes/018-add-chat-mensagem-sala.xml"/>
+    <include file="changes/019-add-chat-mensagem-texto-original.xml"/>
 
 </databaseChangeLog>

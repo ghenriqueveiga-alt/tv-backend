@@ -30,6 +30,13 @@ public class ChatUseCaseConfig {
     }
 
     @Bean
+    public RestoreChatMensagemUseCase restoreChatMensagemUseCaseBean(ChatMensagemGateway gateway,
+                                                                    ChatBanimentoGateway banimentos) {
+
+        return new RestoreChatMensagemUseCaseImpl(gateway, banimentos);
+    }
+
+    @Bean
     public ClearChatMensagensUseCase clearChatMensagensUseCaseBean(ChatMensagemGateway gateway) {
 
         return new ClearChatMensagensUseCaseImpl(gateway);

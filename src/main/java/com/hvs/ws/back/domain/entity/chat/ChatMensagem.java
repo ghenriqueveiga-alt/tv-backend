@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
  * histórico fica no banco; o SSE só entrega o que é novo.
  * `aApagada` marca a mensagem moderada: o texto original é substituído pela
  * frase padrão, mas o registro permanece no histórico.
+ * `aTextoOriginal` guarda o texto anterior à moderação, permitindo desfazer a
+ * exclusão. Fica null nas mensagens apagadas antes desta coluna existir; essas
+ * não têm como recuperar o conteúdo.
  * `aUsuarioUuid` é o `sub` do JWT do autor; mensagens antigas podem não tê-lo.
  * `aAutorAdmin` identifica mensagens de admin para o cliente esconder o botão
  * de banimento (contas admin não podem ser banidas do chat).
@@ -21,7 +24,8 @@ public record ChatMensagem(Long aId,
                            LocalDateTime aCriadoEm,
                            boolean aApagada,
                            String aUsuarioUuid,
-                           boolean aAutorAdmin) {
+                           boolean aAutorAdmin,
+                           String aTextoOriginal) {
 
     public static final String SALA_GERAL = "geral";
     public static final int APELIDO_MAX = 24;
@@ -36,7 +40,7 @@ public record ChatMensagem(Long aId,
                                       final boolean aAutorAdmin) {
 
         return new ChatMensagem(null, normalizarSala(aSala), aApelido, aTexto,
-                LocalDateTime.now(), false, aUsuarioUuid, aAutorAdmin);
+                LocalDateTime.now(), false, aUsuarioUuid, aAutorAdmin, null);
     }
 
     /** Sala sempre curta e sem caracteres de query/URL. */
@@ -47,13 +51,26 @@ public record ChatMensagem(Long aId,
         return sala.isEmpty() ? SALA_GERAL : sala.substring(0, Math.min(sala.length(), SALA_MAX));
     }
 
-    /** Substitui o texto pela frase de moderação (idempotente). Mensagens de
-     *  administradores não podem ser apagadas individualmente; a limpeza da
-     *  sala remove todas, inclusive as delas. */
+    /** Substitui o texto pela frase de moderação (idempotente) e preserva o
+     *  texto anterior em `aTextoOriginal`. Mensagens de administradores não
+     *  podem ser apagadas individualmente; a limpeza da sala remove todas,
+     *  inclusive as delas. */
     public ChatMensagem apagar() {
 
         if (this.aApagada || this.aAutorAdmin) return this;
         return new ChatMensagem(this.aId, this.aSala, this.aApelido, TEXTO_APAGADO,
-                this.aCriadoEm, true, this.aUsuarioUuid, this.aAutorAdmin);
+                this.aCriadoEm, true, this.aUsuarioUuid, this.aAutorAdmin, this.aTexto);
+    }
+
+    /** Desfaz a exclusão de moderação, voltando ao texto original. Devolve a
+     *  própria mensagem quando ela não está apagada ou quando o original não
+     *  foi registrado (mensagens apagadas antes da coluna existir). */
+    public ChatMensagem restaurar() {
+
+        if (!this.aApagada) return this;
+        if (this.aTextoOriginal == null || this.aTextoOriginal.isBlank()) return this;
+
+        return new ChatMensagem(this.aId, this.aSala, this.aApelido, this.aTextoOriginal,
+                this.aCriadoEm, false, this.aUsuarioUuid, this.aAutorAdmin, this.aTextoOriginal);
     }
 }

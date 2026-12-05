@@ -68,6 +68,9 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/chat/mensagens/*/banir")
                 .hasRole("admin")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/chat/mensagens/*/banir")
+                .hasRole("admin")
+                // Desfazer a exclusão de uma mensagem é ação de moderação.
+                .requestMatchers(HttpMethod.POST, "/api/v1/chat/*/restaurar")
                 .hasRole("admin"))
                 .authorizeHttpRequests(registry -> registry
                 .requestMatchers(HttpMethod.GET,

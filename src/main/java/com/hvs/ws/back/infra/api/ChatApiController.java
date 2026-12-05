@@ -28,6 +28,7 @@ import com.hvs.ws.back.app.usecase.chat.ReadAllChatBanimentosUseCase;
 import com.hvs.ws.back.app.usecase.chat.ReadChatApelidoUseCase;
 import com.hvs.ws.back.app.usecase.chat.ReadChatBanimentoStatusUseCase;
 import com.hvs.ws.back.app.usecase.chat.ReadChatMensagensUseCase;
+import com.hvs.ws.back.app.usecase.chat.RestoreChatMensagemUseCase;
 import com.hvs.ws.back.app.usecase.chat.UpdateChatApelidoUseCase;
 import com.hvs.ws.back.domain.entity.chat.ChatMensagem;
 import org.springframework.http.HttpStatus;
@@ -49,6 +50,7 @@ public class ChatApiController {
     private final CreateChatMensagemUseCase createChatMensagemUseCase;
     private final ReadChatMensagensUseCase readChatMensagensUseCase;
     private final DeleteChatMensagemUseCase deleteChatMensagemUseCase;
+    private final RestoreChatMensagemUseCase restoreChatMensagemUseCase;
     private final ClearChatMensagensUseCase clearChatMensagensUseCase;
     private final ReadChatApelidoUseCase readChatApelidoUseCase;
     private final UpdateChatApelidoUseCase updateChatApelidoUseCase;
@@ -64,6 +66,7 @@ public class ChatApiController {
     public ChatApiController(final CreateChatMensagemUseCase createChatMensagemUseCase,
                              final ReadChatMensagensUseCase readChatMensagensUseCase,
                              final DeleteChatMensagemUseCase deleteChatMensagemUseCase,
+                             final RestoreChatMensagemUseCase restoreChatMensagemUseCase,
                              final ClearChatMensagensUseCase clearChatMensagensUseCase,
                              final ReadChatApelidoUseCase readChatApelidoUseCase,
                              final UpdateChatApelidoUseCase updateChatApelidoUseCase,
@@ -79,6 +82,7 @@ public class ChatApiController {
         this.createChatMensagemUseCase = createChatMensagemUseCase;
         this.readChatMensagensUseCase = readChatMensagensUseCase;
         this.deleteChatMensagemUseCase = deleteChatMensagemUseCase;
+        this.restoreChatMensagemUseCase = restoreChatMensagemUseCase;
         this.clearChatMensagensUseCase = clearChatMensagensUseCase;
         this.readChatApelidoUseCase = readChatApelidoUseCase;
         this.updateChatApelidoUseCase = updateChatApelidoUseCase;
@@ -281,6 +285,23 @@ public class ChatApiController {
         if (jwt == null) return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
 
         return this.deleteChatMensagemUseCase.execute(id)
+                .fold(error -> new ResponseEntity<>(error, HttpStatus.BAD_REQUEST),
+                        success -> {
+                            this.eventos.publicarAtualizacao(success);
+                            return new ResponseEntity<>(success, HttpStatus.OK);
+                        });
+    }
+
+    /**
+     * Desfaz a exclusão de moderação: volta o texto original e publica a
+     * atualização no SSE da sala. Somente admin (ver SecurityConfig).
+     */
+    @PostMapping("/{id}/restaurar")
+    public ResponseEntity<?> restaurar(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+
+        if (jwt == null) return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+
+        return this.restoreChatMensagemUseCase.execute(id)
                 .fold(error -> new ResponseEntity<>(error, HttpStatus.BAD_REQUEST),
                         success -> {
                             this.eventos.publicarAtualizacao(success);
