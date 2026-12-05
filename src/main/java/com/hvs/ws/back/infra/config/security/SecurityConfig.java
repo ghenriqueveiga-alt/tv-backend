@@ -71,6 +71,10 @@ class SecurityConfig {
                 .hasRole("admin")
                 // Desfazer a exclusão de uma mensagem é ação de moderação.
                 .requestMatchers(HttpMethod.POST, "/api/v1/chat/*/restaurar")
+                .hasRole("admin")
+                // Ver o texto original de uma apagada: só admin, antes do GET
+                // público de /chat/**.
+                .requestMatchers(HttpMethod.GET, "/api/v1/chat/*/original")
                 .hasRole("admin"))
                 .authorizeHttpRequests(registry -> registry
                 .requestMatchers(HttpMethod.GET,

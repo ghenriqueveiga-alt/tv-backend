@@ -27,6 +27,7 @@ import com.hvs.ws.back.app.usecase.chat.DesbanirChatUsuarioUseCase;
 import com.hvs.ws.back.app.usecase.chat.ReadAllChatBanimentosUseCase;
 import com.hvs.ws.back.app.usecase.chat.ReadChatApelidoUseCase;
 import com.hvs.ws.back.app.usecase.chat.ReadChatBanimentoStatusUseCase;
+import com.hvs.ws.back.app.usecase.chat.ReadChatMensagemOriginalUseCase;
 import com.hvs.ws.back.app.usecase.chat.ReadChatMensagensUseCase;
 import com.hvs.ws.back.app.usecase.chat.RestoreChatMensagemUseCase;
 import com.hvs.ws.back.app.usecase.chat.UpdateChatApelidoUseCase;
@@ -51,6 +52,7 @@ public class ChatApiController {
     private final ReadChatMensagensUseCase readChatMensagensUseCase;
     private final DeleteChatMensagemUseCase deleteChatMensagemUseCase;
     private final RestoreChatMensagemUseCase restoreChatMensagemUseCase;
+    private final ReadChatMensagemOriginalUseCase readChatMensagemOriginalUseCase;
     private final ClearChatMensagensUseCase clearChatMensagensUseCase;
     private final ReadChatApelidoUseCase readChatApelidoUseCase;
     private final UpdateChatApelidoUseCase updateChatApelidoUseCase;
@@ -67,6 +69,7 @@ public class ChatApiController {
                              final ReadChatMensagensUseCase readChatMensagensUseCase,
                              final DeleteChatMensagemUseCase deleteChatMensagemUseCase,
                              final RestoreChatMensagemUseCase restoreChatMensagemUseCase,
+                             final ReadChatMensagemOriginalUseCase readChatMensagemOriginalUseCase,
                              final ClearChatMensagensUseCase clearChatMensagensUseCase,
                              final ReadChatApelidoUseCase readChatApelidoUseCase,
                              final UpdateChatApelidoUseCase updateChatApelidoUseCase,
@@ -83,6 +86,7 @@ public class ChatApiController {
         this.readChatMensagensUseCase = readChatMensagensUseCase;
         this.deleteChatMensagemUseCase = deleteChatMensagemUseCase;
         this.restoreChatMensagemUseCase = restoreChatMensagemUseCase;
+        this.readChatMensagemOriginalUseCase = readChatMensagemOriginalUseCase;
         this.clearChatMensagensUseCase = clearChatMensagensUseCase;
         this.readChatApelidoUseCase = readChatApelidoUseCase;
         this.updateChatApelidoUseCase = updateChatApelidoUseCase;
@@ -290,6 +294,18 @@ public class ChatApiController {
                             this.eventos.publicarAtualizacao(success);
                             return new ResponseEntity<>(success, HttpStatus.OK);
                         });
+    }
+
+    /**
+     * Texto original de uma mensagem apagada. Rota exclusiva do admin: o
+     * histórico público continua mostrando somente a frase de moderação.
+     */
+    @GetMapping("/{id}/original")
+    public ResponseEntity<?> original(@PathVariable Long id) {
+
+        return this.readChatMensagemOriginalUseCase.execute(id)
+                .fold(error -> new ResponseEntity<>(error, HttpStatus.BAD_REQUEST),
+                        success -> new ResponseEntity<>(success, HttpStatus.OK));
     }
 
     /**

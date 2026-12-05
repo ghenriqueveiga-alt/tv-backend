@@ -37,6 +37,12 @@ public class ChatUseCaseConfig {
     }
 
     @Bean
+    public ReadChatMensagemOriginalUseCase readChatMensagemOriginalUseCaseBean(ChatMensagemGateway gateway) {
+
+        return new ReadChatMensagemOriginalUseCaseImpl(gateway);
+    }
+
+    @Bean
     public ClearChatMensagensUseCase clearChatMensagensUseCaseBean(ChatMensagemGateway gateway) {
 
         return new ClearChatMensagensUseCaseImpl(gateway);
