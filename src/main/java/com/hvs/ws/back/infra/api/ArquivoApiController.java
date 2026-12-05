@@ -541,6 +541,12 @@ public class ArquivoApiController {
 
         final List<String> cmd = new ArrayList<>(List.of(
                 "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+                // Fontes do catalogo as vezes tem trechos corrompidos/truncados.
+                // Sem isso o ffmpeg aborta no meio do pipe e o mp4 fragmentado
+                // chega incompleto ao navegador, que dispara MEDIA_ERR_DECODE
+                // (o "aparelho nao conseguiu decodificar o video"). Com
+                // discardcorrupt/ignore_err ele pula o pacote ruim e segue.
+                "-fflags", "+discardcorrupt", "-err_detect", "ignore_err",
                 "-ss", String.valueOf(inicio), "-i", caminho,
                 "-map", "0:v:0", "-map", "0:a:0?",
                 // min(altura,ih): nao amplia fontes ja pequenas; setpts devolve
